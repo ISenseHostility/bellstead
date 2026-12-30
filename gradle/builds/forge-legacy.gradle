@@ -40,9 +40,9 @@ tasks.named('jar', Jar) {
     manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
 }
 
-// Every translation reads what all hooks are called, also those of the scenes if they are built as well.
+// Every translation reads what all hooks are called, also those of the scenes, so both have to be there.
 tasks.withType(net.neoforged.moddevgradle.legacyforge.tasks.RemapJar).configureEach {
-    mustRunAfter tasks.named('compileJava'), tasks.named('compileGametestJava')
+    dependsOn tasks.named('compileJava'), tasks.named('compileGametestJava')
 }
 
 // The plugin wants to offer the translated jar to other projects, for which only the main code is set up.
