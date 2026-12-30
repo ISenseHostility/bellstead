@@ -40,9 +40,12 @@ tasks.named('jar', Jar) {
     manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
 }
 
-// Every translation reads what all hooks are called, also those of the scenes, so both have to be there.
-tasks.withType(net.neoforged.moddevgradle.legacyforge.tasks.RemapJar).configureEach {
-    dependsOn tasks.named('compileJava'), tasks.named('compileGametestJava')
+// Every translation wants to know what all hooks are called, also those of the scenes. The released jar has no scenes, so it goes without them.
+tasks.named('reobfJar') {
+    dependsOn 'compileJava'
+    remapOperation.mappings.setFrom(
+        layout.buildDirectory.file('moddev/artifacts/namedToIntermediate.tsrg'),
+        layout.buildDirectory.file("mixin/${mod_id}.refmap.json.mappings.tsrg"))
 }
 
 // The plugin wants to offer the translated jar to other projects, for which only the main code is set up.
