@@ -1,0 +1,31 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev'
+}
+
+apply from: rootProject.file('gradle/builds/common.gradle')
+
+neoForge {
+    version = project.neoforge
+    runs {
+        configureEach {
+            gameDirectory = rootProject.file("run/${sc.current.project}")
+        }
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        "$mod_id" {
+            sourceSet sourceSets.main
+        }
+    }
+    unitTest {
+        enable()
+        testedMod = mods."$mod_id"
+    }
+}
+
+collect(tasks.named('jar'), tasks.named('scenesJar'))

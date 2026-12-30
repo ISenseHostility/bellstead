@@ -1,0 +1,37 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+        maven { name = 'NeoForged'; url = 'https://maven.neoforged.net/releases' }
+        maven { name = 'Forge'; url = 'https://maven.minecraftforge.net/' }
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+    id 'dev.kikugie.stonecutter' version '0.10.2'
+}
+
+rootProject.name = 'bellstead'
+
+// Build only some of the versions, which is a lot faster: gradlew build -Ponly=1.21.1 or -Ponly=fabric or -Ponly=26.3-forge
+def only = providers.gradleProperty('only').orNull?.split(',')
+
+stonecutter {
+    kotlinController = false
+    centralScript = 'build.gradle'
+    create(rootProject) {
+        // Every Minecraft version there is a build for, how long that is (until "before"), and which loaders it is for on CurseForge.
+        def supported = new groovy.json.JsonSlurper().parse(file('gradle/targets.json'))
+        vcsVersion = '26.3-neoforge'
+        supported.each { minecraft, about ->
+            about.loaders.keySet().each { loader ->
+                def name = "$minecraft-$loader".toString()
+                if (only == null || name == '26.3-neoforge' || only.any { name == it || minecraft == it || loader == it }) {
+                    def script = loader == 'forge' && minecraft == '1.20.1' ? 'forge-legacy' : loader
+                    version(name, minecraft).buildscript("gradle/builds/${script}.gradle")
+                }
+            }
+        }
+    }
+}

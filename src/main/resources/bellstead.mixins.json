@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.isensehostility.bellstead.mixin",
+  "compatibilityLevel": "JAVA_${mixinJava}",
+${refmap}  "mixins": [
+    ${commonMixins}
+  ],
+  "client": [
+    ${clientMixins}
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

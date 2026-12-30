@@ -1,0 +1,59 @@
+// Forge for Minecraft 1.20.1, from before the game names were left as they are. NeoForge 47.1 runs the same file.
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev.legacyforge'
+}
+
+apply from: rootProject.file('gradle/builds/common.gradle')
+
+legacyForge {
+    version = "${sc.current.version}-$forge"
+    runs {
+        configureEach {
+            gameDirectory = rootProject.file("run/${sc.current.project}")
+        }
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        "$mod_id" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+mixin {
+    add sourceSets.main, "${mod_id}.refmap.json"
+    add sourceSets.gametest, "${mod_id}_scenes.refmap.json"
+    config "${mod_id}.mixins.json"
+}
+
+dependencies {
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    gametestAnnotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+}
+
+tasks.named('jar', Jar) {
+    manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
+}
+
+// Every translation reads what all hooks are called, also those of the scenes if they are built as well.
+tasks.withType(net.neoforged.moddevgradle.legacyforge.tasks.RemapJar).configureEach {
+    mustRunAfter tasks.named('compileJava'), tasks.named('compileGametestJava')
+}
+
+// The plugin wants to offer the translated jar to other projects, for which only the main code is set up.
+configurations {
+    gametestApiElements
+    gametestRuntimeElements
+}
+
+tasks.named('scenesJar', Jar) {
+    dependsOn 'compileGametestJava'
+    from layout.buildDirectory.file("mixin/${mod_id}_scenes.refmap.json")
+}
+
+collect(tasks.named('reobfJar'), obfuscation.reobfuscate(tasks.named('scenesJar'), sourceSets.gametest))

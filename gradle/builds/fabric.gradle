@@ -1,0 +1,47 @@
+plugins {
+    id 'java-library'
+}
+
+// Minecraft was obfuscated until 26.1, which needs a build that translates the names of its classes.
+def isObfuscated = sc.current.parsed.matches('<26')
+apply plugin: isObfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+apply from: rootProject.file('gradle/builds/common.gradle')
+
+dependencies {
+    minecraft "com.mojang:minecraft:${sc.current.version}"
+    if (isObfuscated) {
+        mappings loom.officialMojangMappings()
+        modImplementation "net.fabricmc:fabric-loader:$fabric_loader"
+        modImplementation "net.fabricmc.fabric-api:fabric-api:$fabric_api"
+    } else {
+        implementation "net.fabricmc:fabric-loader:$fabric_loader"
+        implementation "net.fabricmc.fabric-api:fabric-api:$fabric_api"
+    }
+    testImplementation "net.fabricmc:fabric-loader-junit:$fabric_loader"
+}
+
+loom {
+    mods {
+        "$mod_id" {
+            sourceSet sourceSets.main
+        }
+    }
+    runs {
+        configureEach {
+            runDir = "../../run/${sc.current.project}"
+        }
+        client { client() }
+        server { server() }
+    }
+}
+
+if (isObfuscated) {
+    tasks.register('remapScenesJar', net.fabricmc.loom.task.RemapJarTask) {
+        inputFile = tasks.named('scenesJar', Jar).flatMap { it.archiveFile }
+        classpath.from(sourceSets.gametest.compileClasspath)
+        archiveClassifier = 'scenes'
+        addNestedDependencies = false
+    }
+}
+
+collect(tasks.named(isObfuscated ? 'remapJar' : 'jar'), tasks.named(isObfuscated ? 'remapScenesJar' : 'scenesJar'))

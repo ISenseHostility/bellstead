@@ -1,0 +1,22 @@
+plugins {
+    id 'dev.kikugie.stonecutter'
+    id 'net.fabricmc.fabric-loom' version '1.20.2' apply false
+    id 'net.neoforged.moddev' version '2.0.152' apply false
+    id 'net.neoforged.moddev.legacyforge' version '2.0.152' apply false
+    id 'net.minecraftforge.gradle' version '7.0.42' apply false
+}
+
+stonecutter.active '26.3-neoforge'
+
+def renames = file('gradle/renames.txt').readLines().findAll { !it.isBlank() && !it.startsWith('#') }.collect { it.split(/\|/)*.trim() }
+
+stonecutter.parameters {
+    def loader = node.metadata.project.split('-')[1]
+    constants.match(loader, 'fabric', 'forge', 'neoforge')
+    // Only where they apply, because otherwise Stonecutter would replace them the other way around.
+    renames.each { versions, name, otherName ->
+        if (stonecutter.eval(node.metadata.version, versions)) {
+            replacements.string(true) { replace(name, otherName) }
+        }
+    }
+}

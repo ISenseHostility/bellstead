@@ -1,0 +1,152 @@
+import java.util.jar.JarOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+
+// What all versions and loaders have in common. Applied by the script of each loader.
+def minecraft = sc.current.version
+def loader = sc.current.project.split('-')[1]
+def about = new groovy.json.JsonSlurper().parse(rootProject.file('gradle/targets.json'))[minecraft]
+def javaVersion = about.java
+
+group = mod_group
+version = mod_version
+base.archivesName = "$mod_id-$loader-$minecraft"
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
+}
+
+// Tests that play small scenes on a real server. They never end up in the released jar.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+dependencies {
+    // Newer versions of the game come with these annotations.
+    compileOnly 'org.jspecify:jspecify:1.0.0'
+    testCompileOnly 'org.jspecify:jspecify:1.0.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = javaVersion
+    options.compilerArgs << '-Xlint:-removal' << '-Xlint:-deprecation'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}
+if (loader == 'forge') {
+    // It cannot start without a whole game around it. What these tests cover is the same on every loader.
+    tasks.named('test') { enabled = false }
+    tasks.named('compileTestJava') { enabled = false }
+}
+
+// Every loader has its own file that says what the mod is and needs.
+def descriptions = ['fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']
+def own = loader == 'fabric' ? descriptions[0] : loader == 'forge' ? descriptions[1] : descriptions[2]
+tasks.named('processResources', ProcessResources) {
+    exclude(descriptions - own)
+    // The versions this build runs on, and the oldest loader for them.
+    def next = about.before
+    // These mixins are only needed on one side of 26.1, and are empty files on the other.
+    def unneeded = sc.current.parsed.matches('>=26.1') ? ['EntityMixin', 'MobAccessor', 'CrossedArmsItemLayerMixin', 'ItemPropertiesAccessor'] : ['VillagerRenderStateMixin']
+    def mixins = { folder ->
+        rootProject.fileTree("src/main/java/com/isensehostility/bellstead/mixin/$folder") { include '*.java' }.files.collect { it.name - '.java' }.findAll { !(it in unneeded) }.sort()
+    }
+    def values = [
+            id: mod_id, name: mod_name, version: mod_version, author: mod_author, license: mod_license, description: mod_description,
+            java: javaVersion, loader: oldest_loader, mixinJava: Math.min(javaVersion, 21),
+            minecraftRange: loader == 'fabric' ? ">=$minecraft <$next".toString() : "[$minecraft,$next)".toString(),
+            // What NeoForge calls the picture in the list of mods. It complains about the old name.
+            logo: sc.current.parsed.matches('>=26.1') ? 'iconFile' : 'logoFile',
+            // Forge for 1.20.1 is the only one where the names in the game differ from those in the code.
+            refmap: loader == 'forge' && minecraft == '1.20.1' ? '  "refmap": "bellstead.refmap.json",\n' : '',
+            commonMixins: mixins('').collect { "\"$it\"" }.join(',\n    '),
+            clientMixins: mixins('client').collect { "\"client.$it\"" }.join(',\n    '),
+            packFormat: minecraft == '1.20.1' ? '"pack_format": 15' : minecraft == '1.21.1' ? '"pack_format": 34' : '"min_format": 90, "max_format": 999',
+    ]
+    inputs.properties values
+    filesMatching([own, '*.mixins.json', 'pack.mcmeta']) {
+        expand values
+    }
+}
+
+tasks.named('processGametestResources', ProcessResources) {
+    def values = [refmap: loader == 'forge' && minecraft == '1.20.1' ? '  "refmap": "bellstead_scenes.refmap.json",\n' : '']
+    inputs.properties values
+    filesMatching('*.mixins.json') {
+        expand values
+    }
+}
+
+// Tags were kept in folders with other names before 1.21.
+if (sc.current.parsed.matches('<1.21')) {
+    tasks.withType(ProcessResources).configureEach {
+        eachFile {
+            path = path.replaceFirst('/tags/(block|item|entity_type)/', '/tags/$1s/').replaceFirst('/structure/', '/structures/')
+        }
+        includeEmptyDirs = false
+    }
+}
+
+tasks.named('jar', Jar) {
+    from(rootProject.file('LICENSE'))
+    manifest.attributes(
+            'Specification-Title': mod_name, 'Specification-Vendor': mod_author, 'Specification-Version': mod_version,
+            'Implementation-Title': mod_name, 'Implementation-Vendor': mod_author, 'Implementation-Version': mod_version)
+}
+
+tasks.register('scenesJar', Jar) {
+    from sourceSets.gametest.output
+    archiveClassifier = 'scenes'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+
+/** Tests, then collects what players download in build/release, and the same with the scenes added to it in build/scenes. */
+ext.collect = { TaskProvider release, TaskProvider scenes ->
+    // 26.3 for NeoForge is always there because the source is written for it, but only builds when asked for.
+    def only = providers.gradleProperty('only').orNull?.split(',')
+    if (only == null || only.any { it in [minecraft, loader, sc.current.project] }) {
+        tasks.register('release', Copy) {
+            dependsOn 'test'
+            from release
+            into rootProject.layout.buildDirectory.dir('release')
+        }
+    }
+    tasks.register('scenes') {
+        def id = mod_id
+        def released = release.flatMap { it.archiveFile }
+        def added = scenes.flatMap { it.archiveFile }
+        def result = rootProject.layout.buildDirectory.file("scenes/$mod_id-$loader-$minecraft-scenes.jar")
+        inputs.files(released, added)
+        outputs.file(result)
+        doLast {
+            def ownMixins = "${id}.mixins.json".toString()
+            def bothMixins = [ownMixins, "${id}_scenes.mixins.json".toString()]
+            new JarOutputStream(result.get().asFile.newOutputStream()).withCloseable { out ->
+                def seen = [] as Set
+                [released, added].each { source ->
+                    new ZipFile(source.get().asFile).withCloseable { jar ->
+                        jar.entries().findAll { !it.directory && seen.add(it.name) }.each { entry ->
+                            def bytes = jar.getInputStream(entry).bytes
+                            def change = [
+                                    'META-INF/MANIFEST.MF'       : { it.replace("MixinConfigs: $ownMixins", "MixinConfigs: ${bothMixins.join(',')}") },
+                                    'META-INF/neoforge.mods.toml': { "$it\n[[mixins]]\nconfig=\"${bothMixins[1]}\"\n" },
+                                    'fabric.mod.json'            : { it.replace("\"$ownMixins\"", bothMixins.collect { "\"$it\"" }.join(', ')) },
+                            ][entry.name]
+                            out.putNextEntry(new ZipEntry(entry.name))
+                            out << (change == null ? bytes : change(new String(bytes, 'UTF-8')).toString().getBytes('UTF-8'))
+                            out.closeEntry()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

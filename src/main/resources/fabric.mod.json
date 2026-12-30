@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "${id}",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "${description}",
+  "authors": ["${author}"],
+  "license": "${license}",
+  "icon": "bellstead_logo.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.isensehostility.bellstead.platform.FabricMain"],
+    "client": ["com.isensehostility.bellstead.platform.FabricClient"]
+  },
+  "mixins": ["${id}.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${loader}",
+    "fabric-api": "*",
+    "minecraft": "${minecraftRange}",
+    "java": ">=${java}"
+  }
+}

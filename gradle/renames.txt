@@ -1,0 +1,20 @@
+# What things are called in other versions of the game. The code uses the names of 26.3.
+# versions | name in 26.3 | name in those versions
+<26.2    | EntityTypes                                | EntityType
+<1.21.11 | Identifier                                 | ResourceLocation
+<1.21.11 | net.minecraft.util.Util                    | net.minecraft.Util
+<1.21.11 | net/minecraft/util/Util                    | net/minecraft/Util
+<1.21.11 | net.minecraft.world.entity.npc.villager.   | net.minecraft.world.entity.npc.
+<1.21.11 | net/minecraft/world/entity/npc/villager/   | net/minecraft/world/entity/npc/
+<1.21.11 | net.minecraft.world.entity.monster.zombie. | net.minecraft.world.entity.monster.
+<1.21.11 | net/minecraft/world/entity/monster/zombie/ | net/minecraft/world/entity/monster/
+<1.21.11 | net.minecraft.world.entity.animal.golem.   | net.minecraft.world.entity.animal.
+<1.21.11 | net/minecraft/world/entity/animal/golem/   | net/minecraft/world/entity/animal/
+<1.21.11 | net.minecraft.world.level.gamerules.       | net.minecraft.world.level.
+<1.21.11 | net/minecraft/world/level/gamerules/       | net/minecraft/world/level/
+<1.21.11 | net.minecraft.client.model.npc.            | net.minecraft.client.model.
+<1.21.11 | net/minecraft/client/model/npc/            | net/minecraft/client/model/
+<1.21.11 | net.minecraft.client.renderer.rendertype.  | net.minecraft.client.renderer.
+<1.21.11 | net/minecraft/client/renderer/rendertype/  | net/minecraft/client/renderer/
+<1.21.3  | EntitySpawnReason                          | MobSpawnType
+<1.21.9  | FarmlandBlock                              | FarmBlock

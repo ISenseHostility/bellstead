@@ -1,0 +1,20 @@
+{
+  "values": [
+    "minecraft:creeper",
+    "minecraft:enderman",
+    "minecraft:zombified_piglin",
+    "minecraft:phantom",
+    "minecraft:vex",
+    "minecraft:warden",
+    {
+      "id": "minecraft:creaking",
+      "required": false
+    },
+    "minecraft:ghast",
+    "minecraft:wither",
+    "minecraft:ender_dragon",
+    "minecraft:guardian",
+    "minecraft:elder_guardian",
+    "minecraft:shulker"
+  ]
+}

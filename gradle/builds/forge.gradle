@@ -1,0 +1,37 @@
+plugins {
+    id 'java-library'
+    id 'net.minecraftforge.gradle'
+}
+
+apply from: rootProject.file('gradle/builds/common.gradle')
+
+minecraft {
+    if (sc.current.parsed.matches('<26')) {
+        mappings channel: 'official', version: sc.current.version
+    }
+    runs {
+        configureEach {
+            workingDir = rootProject.layout.projectDirectory.dir("run/${sc.current.project}")
+            args '--mixin.config', "${mod_id}.mixins.json"
+        }
+        register('client')
+        register('server') { args '--nogui' }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${sc.current.version}-$forge")
+}
+
+tasks.named('jar', Jar) {
+    manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
+}
+
+collect(tasks.named('jar'), tasks.named('scenesJar'))

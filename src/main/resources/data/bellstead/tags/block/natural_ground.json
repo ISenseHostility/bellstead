@@ -1,0 +1,65 @@
+{
+  "values": [
+    "#minecraft:dirt",
+    {
+      "id": "#minecraft:grass_blocks",
+      "required": false
+    },
+    {
+      "id": "#minecraft:moss_blocks",
+      "required": false
+    },
+    "#minecraft:sand",
+    "#minecraft:base_stone_overworld",
+    "minecraft:terracotta",
+    "minecraft:white_terracotta",
+    "minecraft:yellow_terracotta",
+    "minecraft:orange_terracotta",
+    "minecraft:red_terracotta",
+    "minecraft:brown_terracotta",
+    "minecraft:light_gray_terracotta",
+    {
+      "id": "#minecraft:ores",
+      "required": false
+    },
+    "minecraft:mud",
+    "minecraft:clay",
+    "minecraft:gravel",
+    "minecraft:sandstone",
+    "minecraft:red_sandstone",
+    "minecraft:calcite",
+    "minecraft:snow_block",
+    {
+      "id": "#minecraft:coal_ores",
+      "required": false
+    },
+    {
+      "id": "#minecraft:iron_ores",
+      "required": false
+    },
+    {
+      "id": "#minecraft:copper_ores",
+      "required": false
+    },
+    {
+      "id": "#minecraft:gold_ores",
+      "required": false
+    },
+    {
+      "id": "#minecraft:redstone_ores",
+      "required": false
+    },
+    {
+      "id": "#minecraft:emerald_ores",
+      "required": false
+    },
+    {
+      "id": "#minecraft:lapis_ores",
+      "required": false
+    },
+    {
+      "id": "#minecraft:diamond_ores",
+      "required": false
+    }
+  ]
+}
