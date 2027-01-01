@@ -26,5 +26,11 @@
       "forge-26.4.1": 10754530,
       "neoforge-26.4.1": 10754389
     }
+  },
+  "1.0.1": {
+    "status": "publishing",
+    "commit": "c6243e0",
+    "runs": [],
+    "files": {}
   }
 }
