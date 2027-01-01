@@ -4,7 +4,7 @@
 
 <br>
 
-[![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-ffbe3c?style=flat-square&labelColor=1b1426)](CHANGELOG.md)
+[![Version 1.0.1](https://img.shields.io/badge/version-1.0.1-ffbe3c?style=flat-square&labelColor=1b1426)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-c8553d?style=flat-square&labelColor=1b1426)](LICENSE)
 [![Get it on CurseForge](https://img.shields.io/badge/CurseForge-download-f16436?style=flat-square&labelColor=1b1426&logo=curseforge&logoColor=f16436)](https://www.curseforge.com/minecraft/mc-mods/bellstead)
 
@@ -155,6 +155,7 @@ They are in `config/bellstead.toml`, with an explanation of each. Changes work r
 - Some of the game's houses cannot have another floor: the smallest ones, towers, and those with an attic or joined to a workshop.
 - Most new family houses in desert and savanna villages look alike, because the game has few designs there with room for a child.
 - Villagers on their way to another village are not in the world until they arrive.
+- Villages come along when you move a world to a newer Minecraft. Use version 1.0.1 or newer of the mod for that, because older ones forget them.
 - Coming from a test build (0.7.0)? Replace the old file with this one, and your villages and settings carry over (NeoForge 26.3 and later).
 
 ## Building it yourself
@@ -181,6 +182,8 @@ There is one source tree for all versions, in `src`. [Stonecutter](https://stone
 - `mixin/`: the places where the base game's villagers change. They only call `Hooks`.
 - `platform/`: the little that differs between loaders.
 - `src/gametest`: small scenes that play on a real server, to see if villagers do what they should.
+- `test/`: tries the finished jars on real servers and in the real game. `scenes.py` plays the scenes, `clients.py` takes pictures, `worlds.py` moves
+  worlds to newer versions, and `days.py` lets villages live on for a while. They need Linux, the Java versions above and everything from `./gradlew release scenes`.
 - `branding/`: the pixel art, drawn by `draw.py`.
 
 </details>
