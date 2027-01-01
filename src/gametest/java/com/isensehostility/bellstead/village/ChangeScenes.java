@@ -13,7 +13,9 @@ import static com.isensehostility.bellstead.village.VillageScenes.resident;
 import static com.isensehostility.bellstead.village.VillageScenes.village;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.isensehostility.bellstead.Config;
@@ -153,6 +155,10 @@ final class ChangeScenes {
         Villager local = person(helper, 20, 14, Jobs.MASON);
         List<Villager> arrived = new ArrayList<>();
         BlockPos[] empty = new BlockPos[1];
+        // How far from the house the grown-ups were when they were done moving in. After that they are free to go for a walk.
+        Map<Villager, Double> distances = new HashMap<>();
+        helper.onEachTick(() -> arrived.stream().filter(v -> !v.isBaby() && !distances.containsKey(v) && !resident(helper, v).isMovingIn())
+                .forEach(v -> distances.put(v, Math.sqrt(v.blockPosition().distSqr(empty[0])))));
         helper.startSequence()
                 .thenWaitUntil(() -> settled(helper, local))
                 .thenExecute(() -> own(helper, local, new ItemStack(Items.BREAD, 64)))
@@ -204,7 +210,7 @@ final class ChangeScenes {
                     }
                 })
                 .thenExecute(() -> {
-                    check(helper, villagerAt(helper, arrived.get(0), empty[0], 8), "gave up before reaching the house");
+                    check(helper, !distances.isEmpty() && distances.values().stream().allMatch(distance -> distance <= 8), "gave up before reaching the house, at " + distances.values());
                     check(helper, arrived.stream().noneMatch(Villager::isBaby) || arrived.size() == 3, "a child on its own");
                     List<Resident> adults = arrived.stream().map(v -> resident(helper, v)).filter(r -> r.adult).toList();
                     check(helper, adults.size() == 1 || adults.get(0).partner() == adults.get(1).id, "came together, but not a couple");

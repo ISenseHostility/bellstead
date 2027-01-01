@@ -5,14 +5,20 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import com.isensehostility.bellstead.Bellstead;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -24,11 +30,8 @@ import org.jspecify.annotations.Nullable;
 import net.minecraft.world.level.saveddata.SavedDataType;
 //?} else {
 /*import com.isensehostility.bellstead.Game;
-import com.mojang.serialization.DynamicOps;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 *///?}
 
 /** All villages in one dimension. */
@@ -44,6 +47,9 @@ public final class VillagesData extends SavedData {
     /*private static final String NAME = Bellstead.MODID + "_villages";
     private static final String CONTENTS = "villages";
     *///?}
+
+    /** Dimensions whose villages have been carried over from older versions of the game, if there were any. */
+    private static final Set<ServerLevel> UP_TO_DATE = ConcurrentHashMap.newKeySet();
 
     /** A villager together with the village they belong to. */
     public record Entry(Village village, Resident resident) {
@@ -75,6 +81,7 @@ public final class VillagesData extends SavedData {
 
     /** The villages of this dimension, or null if none has ever been found here. */
     public static @Nullable VillagesData get(ServerLevel level) {
+        bringUpToDate(level);
         //? if >=26.1 {
         return level.getDataStorage().get(TYPE);
         //?} elif >=1.20.5 {
@@ -85,6 +92,7 @@ public final class VillagesData extends SavedData {
     }
 
     static VillagesData getOrCreate(ServerLevel level) {
+        bringUpToDate(level);
         //? if >=26.1 {
         return level.getDataStorage().computeIfAbsent(TYPE);
         //?} elif >=1.20.5 {
@@ -94,9 +102,36 @@ public final class VillagesData extends SavedData {
         *///?}
     }
 
+    /** Has to happen before the game looks for the villages itself, because it only does that once. */
+    private static void bringUpToDate(ServerLevel level) {
+        if (UP_TO_DATE.contains(level) || !UP_TO_DATE.add(level)) {
+            return;
+        }
+        Dynamic<Tag> old = OldSaves.read(level);
+        if (old != null) {
+            //? if >=1.20.5 {
+            DynamicOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+            //?} else {
+            /*DynamicOps<Tag> ops = NbtOps.INSTANCE;
+            *///?}
+            CODEC.parse(ops, old.getValue()).resultOrPartial(problem -> Bellstead.LOGGER.error("Could not read all that was saved: {}", problem)).ifPresent(data -> {
+                //? if >=26.1 {
+                level.getDataStorage().set(TYPE, data);
+                //?} else {
+                /*level.getDataStorage().set(NAME, data);
+                *///?}
+                data.setDirty();
+            });
+        }
+    }
+
+    static void reset() {
+        UP_TO_DATE.clear();
+    }
+
     //? if <26.1 {
     /*private static VillagesData load(CompoundTag tag, DynamicOps<Tag> ops) {
-        return Game.orThrow(CODEC.parse(ops, tag.get(CONTENTS)));
+        return Game.orPartly(CODEC.parse(ops, tag.get(CONTENTS)));
     }
 
     private CompoundTag save(CompoundTag tag, DynamicOps<Tag> ops) {

@@ -24,6 +24,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
@@ -33,6 +35,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.Vec3;
 
 /** Villagers doing their jobs. */
 final class WorkScenes {
@@ -85,7 +88,7 @@ final class WorkScenes {
                 })
                 .thenExecute(() -> helper.setTime(WORK_TIME))
                 .thenWaitUntil(() -> check(helper, resident(helper, fisherman).task() == Resident.Task.AT_THE_WORKSTATION
-                        && fisherman.blockPosition().closerThan(helper.absolutePos(new BlockPos(20, 1, 8)), 2), "not at the barrel"))
+                        && helper.absolutePos(new BlockPos(20, 1, 8)).closerToCenterThan(fisherman.position(), 1.75), "not at the barrel"))
                 // Fishing comes next. Often they are hopping onto the barrel just then.
                 .thenExecute(() -> {
                     fisherman.setNoGravity(true);
@@ -100,6 +103,41 @@ final class WorkScenes {
                 })
                 .thenExecuteAfter(1000, () -> check(helper, resident(helper, fisherman).task() == Resident.Task.FISHING, "not fishing"))
                 .thenSucceed();
+    }
+
+    /** Whoever falls into a pond and has somewhere to go gets there. */
+    static void swimmersGetOut(Stage helper) {
+        prepare(helper);
+        helper.setTime(1000);
+        helper.setBlock(20, 1, 24, Blocks.BELL);
+        house(helper, 4, 4, 1);
+        for (int x = 22; x < 34; x++) {
+            for (int z = 4; z < 16; z++) {
+                helper.setBlock(x, 0, z, Blocks.WATER);
+            }
+        }
+        List<Villager> swimmers = helper.spawn(EntityTypes.VILLAGER, new BlockPos(18, 1, 14), 5);
+        Set<Villager> onLand = new HashSet<>();
+        BlockPos shore = helper.absolutePos(new BlockPos(18, 1, 18));
+        helper.startSequence()
+                .thenWaitUntil(() -> swimmers.forEach(swimmer -> resident(helper, swimmer)))
+                .thenExecuteAfter(200, () -> {
+                    for (int i = 0; i < swimmers.size(); i++) {
+                        Vec3 somewhere = helper.absoluteVec(new Vec3(26.5 + i, 0.5, 13.5 - 2 * i));
+                        swimmers.get(i).teleportTo(somewhere.x, somewhere.y, somewhere.z);
+                    }
+                })
+                .thenExecuteFor(400, () -> {
+                    swimmers.stream().filter(swimmer -> !swimmer.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET))
+                            .forEach(swimmer -> swimmer.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(shore, 0.5F, 1)));
+                    // What they do afterwards is up to them.
+                    swimmers.stream().filter(swimmer -> swimmer.onGround() && !swimmer.isInWater()).forEach(onLand::add);
+                    if (onLand.size() == swimmers.size()) {
+                        helper.succeed();
+                    }
+                })
+                .thenExecute(() -> helper.fail("still in the water: " + swimmers.stream().filter(Villager::isInWater)
+                        .map(swimmer -> helper.relativePos(swimmer.blockPosition()).toShortString()).toList()));
     }
 
     /** Villagers who are out for a walk still have to know whether they can get somewhere else, however often they ask. */

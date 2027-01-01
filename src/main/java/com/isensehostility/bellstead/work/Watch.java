@@ -43,6 +43,7 @@ public final class Watch implements BehaviorControl<Villager> {
         for (Pair<Integer, ? extends BehaviorControl<? super Villager>> entry : vanilla) {
             all.add(entry.getSecond() instanceof VillagerPanicTrigger ? Pair.of(entry.getFirst(), new UnlessGuard<>(entry.getSecond())) : entry);
         }
+        all.add(Pair.of(0, new Swimming()));
         // After everything else of the same importance, so that this has the last word.
         all.add(Pair.of(0, new Watch()));
         return all.build();

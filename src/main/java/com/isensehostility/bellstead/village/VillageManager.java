@@ -98,6 +98,7 @@ public final class VillageManager {
     public static void reset() {
         HouseDesign.forgetAll();
         Deeds.reset();
+        VillagesData.reset();
         AWAY_SINCE.clear();
         LAST_GIVEN.clear();
     }

@@ -179,8 +179,9 @@ public final class Tasks implements BehaviorControl<Villager> {
         return "Tasks" + (current == null ? "" : ":" + current.kind());
     }
 
-    /** Takes away what was only in hand for show when the world was saved. */
+    /** Takes away what was only in hand for show when the world was saved, and puts right what an older version of the game left behind. */
     public static void onLoaded(Villager villager) {
+        Game.renameOldStrength(villager);
         if (!villager.getMainHandItem().isEmpty() && Game.neverDrops(villager, EquipmentSlot.MAINHAND)) {
             villager.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         }

@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Random;
 import java.util.UUID;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.isensehostility.bellstead.Game;
 import com.isensehostility.bellstead.scene.Stage;
 
@@ -131,6 +133,24 @@ final class StorageScenes {
         Household heir = village.household(child.household());
         check(helper, total(heir.carried, Items.EMERALD) == 5, "the child did not inherit");
         check(helper, houseB.chestOwner == heir.id, "the child did not inherit the chest");
+        helper.succeed();
+    }
+
+    /** Someone took a mod out of the game, and a family owned something from it. */
+    static void unknownThingsAreLeftOut(Stage helper) {
+        Village village = new Village(0, "Test", BlockPos.ZERO, 0);
+        Household family = village.household(person(village, "A").household());
+        family.carried.addItem(new ItemStack(Items.DIAMOND, 2));
+        family.carried.addItem(new ItemStack(Items.EMERALD, 5));
+        family.addWare(new ItemStack(Items.IRON_AXE), 9);
+        family.addWare(new ItemStack(Items.STONE_AXE), 9);
+        var ops = helper.json();
+        String saved = Game.orThrow(Village.CODEC.encodeStart(ops, village)).toString();
+        check(helper, saved.contains("minecraft:diamond") && saved.contains("minecraft:iron_axe"), "nothing was saved");
+        JsonElement without = JsonParser.parseString(saved.replace("minecraft:diamond", "gone:gem").replace("minecraft:iron_axe", "gone:axe"));
+        Household loaded = Game.orPartly(Village.CODEC.parse(ops, without)).household(family.id);
+        check(helper, total(loaded.carried, Items.EMERALD) == 5, "the emeralds are gone as well");
+        check(helper, loaded.wares() == 1 && loaded.usesWare(Items.STONE_AXE), "the other axe is gone as well");
         helper.succeed();
     }
 

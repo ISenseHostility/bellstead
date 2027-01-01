@@ -623,6 +623,11 @@ final class BuildingScenes {
             if (house[0] != null) {
                 // Neither of them can get home for now.
                 for (Villager villager : List.of(stuck, builder)) {
+                    // The game only looks for beds that are not too far away, so nobody gets to stroll off.
+                    BlockPos front = house[0].front;
+                    if (!villager.blockPosition().closerThan(front, 20)) {
+                        villager.teleportTo(front.getX() + 0.5, front.getY(), front.getZ() + 0.5);
+                    }
                     resident(helper, villager).stuckAt = villager.blockPosition();
                 }
             }

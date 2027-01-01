@@ -1,5 +1,7 @@
 package com.isensehostility.bellstead;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -7,11 +9,13 @@ import java.util.function.Predicate;
 
 import com.mojang.serialization.DataResult;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -49,6 +53,7 @@ import org.jspecify.annotations.Nullable;
 
 //? if >=1.20.5 {
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.NbtAccounter;
 //?}
 import net.minecraft.world.food.FoodProperties;
 
@@ -56,6 +61,10 @@ import net.minecraft.world.food.FoodProperties;
 public final class Game {
     public static final ResourceKey<PoiType> BED = ResourceKey.create(Registries.POINT_OF_INTEREST_TYPE, vanilla("home"));
     public static final ResourceKey<PoiType> BELL = ResourceKey.create(Registries.POINT_OF_INTEREST_TYPE, vanilla("meeting"));
+
+    /** What the strength of guards was called on 1.20.1. */
+    private static final String OLD_ARMOUR = "8f1a5e0c-7f43-4a53-9d2b-1f5cf2c0a6b1";
+    private static final String OLD_HEALTH = "8f1a5e0c-7f43-4a53-9d2b-1f5cf2c0a6b2";
 
     private Game() {
     }
@@ -79,6 +88,11 @@ public final class Game {
         /*return result.getOrThrow(false, problem -> {
         });
         *///?}
+    }
+
+    /** Whatever can be read of something that was saved. Losing a part of it is better than losing everything. */
+    public static <T> T orPartly(DataResult<T> result) {
+        return result.resultOrPartial(problem -> Bellstead.LOGGER.error("Could not read all that was saved: {}", problem)).orElseThrow();
     }
 
     /** Divides and rounds up. */
@@ -240,6 +254,23 @@ public final class Game {
     }
     *///?}
 
+    /** Tells how old something that was saved is. Every version of the game has a higher number than the one before. */
+    public static int dataVersion() {
+        //? if >=1.21.6 {
+        return SharedConstants.getCurrentVersion().dataVersion().version();
+        //?} else {
+        /*return SharedConstants.getCurrentVersion().getDataVersion().getVersion();
+        *///?}
+    }
+
+    public static CompoundTag read(Path file) throws IOException {
+        //? if >=1.20.5 {
+        return NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+        //?} else {
+        /*return NbtIo.readCompressed(file.toFile());
+        *///?}
+    }
+
     public static String text(CompoundTag tag, String key, String otherwise) {
         //? if >=1.21.5 {
         return tag.getStringOr(key, otherwise);
@@ -340,7 +371,7 @@ public final class Game {
             instance.addOrReplacePermanentModifier(new AttributeModifier(name, amount, AttributeModifier.Operation.ADD_VALUE));
         }
         //?} else {
-        /*java.util.UUID name = java.util.UUID.fromString(isArmour ? "8f1a5e0c-7f43-4a53-9d2b-1f5cf2c0a6b1" : "8f1a5e0c-7f43-4a53-9d2b-1f5cf2c0a6b2");
+        /*java.util.UUID name = java.util.UUID.fromString(isArmour ? OLD_ARMOUR : OLD_HEALTH);
         var instance = who.getAttribute(isArmour ? Attributes.ARMOR : Attributes.MAX_HEALTH);
         AttributeModifier before = instance == null ? null : instance.getModifier(name);
         if (instance == null || (before == null ? 0 : before.getAmount()) == amount) {
@@ -352,6 +383,23 @@ public final class Game {
         }
         *///?}
         return true;
+    }
+
+    /** Guards who come from 1.20.1 keep their strength under its new name. They may have got that as well by now, and do not need both. */
+    public static void renameOldStrength(LivingEntity who) {
+        //? if >=1.20.5 {
+        for (boolean isArmour : new boolean[] { true, false }) {
+            Identifier oldName = vanilla(isArmour ? OLD_ARMOUR : OLD_HEALTH);
+            var instance = who.getAttribute(isArmour ? Attributes.ARMOR : Attributes.MAX_HEALTH);
+            AttributeModifier old = instance == null ? null : instance.getModifier(oldName);
+            if (old != null) {
+                if (instance.getModifier(Bellstead.id("guard")) == null) {
+                    strengthen(who, isArmour, old.amount());
+                }
+                instance.removeModifier(oldName);
+            }
+        }
+        //?}
     }
 
     public static void say(LivingEntity who, SoundEvent sound) {

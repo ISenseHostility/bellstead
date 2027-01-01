@@ -1,11 +1,16 @@
 package com.isensehostility.bellstead.village;
 
+import com.isensehostility.bellstead.Bellstead;
 import com.isensehostility.bellstead.Game;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Decoder;
+import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.core.BlockPos;
@@ -13,6 +18,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 /** People who live together: a couple and their children, or one villager on their own. */
@@ -33,11 +39,22 @@ public final class Household {
             Codec.STRING.fieldOf("name").forGetter(h -> h.name),
             Codec.INT.listOf().fieldOf("members").forGetter(h -> h.members),
             Codec.INT.optionalFieldOf("house", Resident.NONE).forGetter(h -> h.house),
-            ItemStack.CODEC.listOf().optionalFieldOf("carried", List.of()).forGetter(h -> Game.stacks(h.carried).stream().filter(s -> !s.isEmpty()).toList()),
-            Ware.CODEC.listOf().optionalFieldOf("wares", List.of()).forGetter(h -> h.wares),
+            whatIsKnown(ItemStack.CODEC).optionalFieldOf("carried", List.of()).forGetter(h -> Game.stacks(h.carried).stream().filter(s -> !s.isEmpty()).toList()),
+            whatIsKnown(Ware.CODEC).optionalFieldOf("wares", List.of()).forGetter(h -> h.wares),
             Codec.LONG.optionalFieldOf("last_day", -1L).forGetter(h -> h.lastDay),
             Codec.INT.optionalFieldOf("days_without_house", 0).forGetter(h -> h.daysWithoutHouse))
             .apply(i, Household::new));
+
+    /** Leaves out what cannot be read, such as items of a mod that is no longer there. Otherwise that would take everything else with it. */
+    static <T> Codec<List<T>> whatIsKnown(Codec<T> one) {
+        return Codec.of(one.listOf(), new Decoder<>() {
+            @Override
+            public <S> DataResult<Pair<List<T>, S>> decode(DynamicOps<S> ops, S input) {
+                return ops.getStream(input).map(all -> Pair.of(all.flatMap(value -> one.parse(ops, value)
+                        .resultOrPartial(problem -> Bellstead.LOGGER.warn("Left out something that a family had: {}", problem)).stream()).toList(), ops.empty()));
+            }
+        });
+    }
 
     public final int id;
     String name;
@@ -63,7 +80,8 @@ public final class Household {
         this.name = name;
         this.members = new ArrayList<>(members);
         this.house = house;
-        this.wares = new ArrayList<>(wares);
+        // That is what older versions of the game make of an item they do not know.
+        this.wares = new ArrayList<>(wares.stream().filter(ware -> ware.item != Items.AIR).toList());
         this.lastDay = lastDay;
         this.daysWithoutHouse = daysWithoutHouse;
         carried.forEach(stack -> Goods.put(this.carried, stack.copy()));
