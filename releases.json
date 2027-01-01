@@ -30,7 +30,9 @@
   "1.0.1": {
     "status": "publishing",
     "commit": "c6243e0",
-    "runs": [],
+    "runs": [
+      53181114922
+    ],
     "files": {}
   }
 }
